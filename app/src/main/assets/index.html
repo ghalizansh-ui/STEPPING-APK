@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><title>STEPPING 16.0 — High Detail Texture Pack</title>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><title>STEPPING 18.0 — Complete Camp Management</title>
 <meta name="claude:search" content="STEPPING 15.0. Game 3D simulasi pendakian gunung open-world dengan progres elevasi, jalur panjang, dan lingkungan realistis. Pemain mendaki lima gunung, mengatur stamina, berkemah, dan mencapai puncak. Kamera orang ketiga dan pertama, kontrol sentuh dan keyboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <style>
@@ -36,7 +36,7 @@ try{Object.assign(S,JSON.parse(localStorage.mj||'{}'))}catch(e){}
 const save=()=>{try{localStorage.mj=JSON.stringify(S)}catch(e){}};
 if(S.map===undefined){S.map=0;S.x=0;S.z=8;S.cp='Basecamp'}
 if((S.ver||0)<12){S.x=0;S.z=8;S.cp='Basecamp';S.ver=12;try{localStorage.mj=JSON.stringify(S)}catch(e){}}
-S.ver=16;
+S.ver=18;
 const devHour=()=>{const d=new Date();return d.getHours()+d.getMinutes()/60};
 const MAPS=[
 {n:'Prau',base:2000,summit:2590,v:[120,3,.12,1.7,1.1,.2],rad:760,cap:.8,pow:1.1,ridge:10,roll:11,wig:3,tl:45,soil:0x8c9a45,fl:.16,fc:0xffe45c},
@@ -293,7 +293,7 @@ function buy(cost,k){if((S.uang??=100000)<cost)return say('Uang tidak cukup');S.
 function siteMenu(s){const l=[['Duduk di bangku',()=>sitAt(s)]];if(s.type!='warung'&&s.type!='camp')l.push(['Duduk di lantai',()=>sitAt(s,true)]);
 l.push(['Minum',()=>{close();startDrink()}],['Lihat pemandangan',()=>{let low=1e9;for(let a=0;a<6.28;a+=.4){const h=ground(x+Math.sin(a)*60,z+Math.cos(a)*60);if(h<low){low=h;yaw=a+3.14}}cm=0;pitch=.15;close()}],['Berdiri',()=>{stand();cm=1;close()}]);
 if(s.type=='warung')l.push(['Beli makanan (Rp10.000)',()=>buy(10000,'food')],['Beli minuman (Rp5.000)',()=>buy(5000,'water')],['Lihat barang',()=>say('Mi instan, gorengan, teh, kopi, air mineral')],['Bicara dengan Bu Sari',()=>say(wet?'Hujan, Nak. Neduh dulu di sini.':'Isi air dulu sebelum lanjut naik, ya.')]);
-if(s.type=='camp')l.push(['Dirikan tenda',()=>{const[a,b]=[s.x,s.z-5];tent.position.set(a,ground(a,b)+1.1,b);fire.position.set(s.x,s.y+.45,s.z);close();say('Tenda berdiri')}]);open(s.name,l)}
+if(s.type=='camp'){l.push(['Dirikan tenda',()=>pitchTent(s.x,s.z-5,s.x,s.z)]);l.push(['Bongkar tenda',()=>packTent()]);l.push(['Tidur sampai pagi',()=>{if(!tentPlaced()||tentDistance()>15)return say('Dirikan tenda di area camping terlebih dahulu');close();sit=true;sta=100;S.en=clamp(S.en+35,0,100);skipTo(6);save();hud();say('Beristirahat di tenda sampai pagi. Energi pulih, tetapi rasa haus dan bekal tetap perlu dijaga.')}]);}open(s.name,l)}
 nb.onpointerdown=e=>{e.preventDefault();audio();const s=nearSite();s&&setTimeout(()=>siteMenu(s),50)};
 function facilities(t){const s=nearSite();nb.style.display=s&&P.style.display!='block'?'block':'none';if(s)nb.textContent='Interaksi: '+s.name;for(const p of npcs){if(p.i==9)p.a.rotation.y=Math.sin(t*.7)*.5;else p.a.rotation.x=-1.1+Math.sin(t*2+p.i)*.4}}
 // dunia hidup: basecamp, pos, pendaki, satwa
@@ -365,12 +365,27 @@ const ch=f=>{const s=au.createBufferSource(),q=au.createBiquadFilter(),g=au.crea
 const P=$('panel'),btn=(s,f)=>{const b=document.createElement('button');b.textContent=s;b.onclick=f;P.append(b)};
 function open(title,list){P.innerHTML='<b>'+title+'</b>';list.forEach(a=>btn(...a));btn('Tutup',close);P.style.display='block'}
 const close=()=>P.style.display='none';
+// STEPPING 18: pengelolaan perlengkapan camping
+const tentPlaced=()=>tent.position.y>0;
+const tentDistance=()=>Math.hypot(x-tent.position.x,z-tent.position.z);
+function pitchTent(px,pz,fx=px+3,fz=pz){
+ if(tentPlaced())return say('Tenda sudah terpasang. Bongkar dulu jika ingin memindahkannya.');
+ tent.position.set(px,ground(px,pz)+1.1,pz);
+ fire.position.set(fx,ground(fx,fz)+.45,fz);
+ close();say('Tenda berhasil didirikan. Pastikan area sekitar aman sebelum beristirahat.');
+}
+function packTent(){
+ if(!tentPlaced())return say('Belum ada tenda yang didirikan.');
+ if(tentDistance()>18)return say('Dekati tenda untuk membongkarnya.');
+ tent.position.set(0,-99,0);fire.position.set(0,-99,0);close();say('Tenda dan perlengkapan api sudah dibereskan.');
+}
 function camp(){const f=nearSite();if(f)return siteMenu(f);const c=here();if(!c){sit=!sit;say(sit?'Duduk beristirahat':'Berdiri');return}
 S.cp=c.n;save();open(`${c.n}: ransum ${S.food}, air ${S.water}, kayu ${S.wood}`,[
-['Dirikan tenda',()=>{tent.position.set(c.x-4,ground(c.x-4,c.z)+1.1,c.z);fire.position.set(c.x-1,ground(c.x-1,c.z)+.45,c.z-1);close();say('Tenda berdiri')}],
+['Dirikan tenda',()=>pitchTent(c.x-4,c.z,c.x-1,c.z-1)],
+['Bongkar tenda',()=>packTent()],
 ['Duduk dan istirahat',()=>{sit=true;close()}],
-['Masak makanan',()=>{if(tent.position.y<0||!S.food||!S.water||!S.wood)return say('Perlu tenda, ransum, air, dan kayu');S.food--;S.water--;S.wood--;sta=100;S.air=S.en=100;save();close();say('Mi hangat matang. Stamina penuh')}],
-['Tidur sampai pagi',()=>{if(tent.position.y<0||Math.hypot(x-tent.position.x,z-tent.position.z)>15)return say('Dirikan tenda dulu di sini');close();sit=true;sta=100;skipTo(6);say('Beristirahat sampai pagi…')}],
+['Masak makanan',()=>{if(!tentPlaced()||tentDistance()>18||!S.food||!S.water||!S.wood)return say('Perlu tenda yang dekat, ransum, air, dan kayu');S.food--;S.water--;S.wood--;sta=100;S.air=S.en=100;save();close();say('Mi hangat matang. Stamina penuh')}],
+['Tidur sampai pagi',()=>{if(!tentPlaced()||tentDistance()>15)return say('Dirikan tenda di dekat area camping terlebih dahulu');close();sit=true;sta=100;S.en=clamp(S.en+35,0,100);skipTo(6);save();hud();say('Beristirahat di tenda sampai pagi. Energi pulih, tetapi rasa haus dan bekal tetap perlu dijaga.')}],
 ...(c.n=='Basecamp'?[['Isi ulang perbekalan',()=>{S.food=S.water=S.wood=5;save();camp()}]]:[])])}
 const mapc=document.createElement('canvas');mapc.width=mapc.height=300;mapc.id='map';
 function showMap(){open('Peta pendakian',[]);P.insertBefore(mapc,P.lastChild);const g=mapc.getContext('2d'),X=v=>(v+900)/6;g.fillStyle='#2f4a35';g.fillRect(0,0,300,300);g.strokeStyle='#5aa';g.lineWidth=5;if(MAP.river){g.beginPath();g.arc(150,150,30,0,7);g.stroke()}g.beginPath();g.arc(X(lake.x),X(lake.z),14,0,7);g.stroke();
@@ -389,7 +404,7 @@ joy.onpointerdown=e=>{audio();jid=e.pointerId;joy.setPointerCapture(jid);jm(e)};
 $('c').onpointerdown=e=>{audio();lid=e.pointerId;lx=e.clientX;ly=e.clientY;$('c').setPointerCapture(lid)};$('c').onpointermove=e=>{if(e.pointerId!=lid)return;drag=3;yaw-=(e.clientX-lx)*.006;pitch=clamp(pitch+(e.clientY-ly)*.004,-.5,1.1);lx=e.clientX;ly=e.clientY};$('c').onpointerup=$('c').onpointercancel=()=>lid=null;
 onwheel=e=>zoom=clamp(zoom+e.deltaY*.005,3,11);let pinch=0;addEventListener('touchmove',e=>{if(e.touches.length==2&&e.target.id=='c'){const[a,b]=e.touches,d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch)zoom=clamp(zoom+(pinch-d)*.03,3,11);pinch=d}});addEventListener('touchend',()=>pinch=0);
 const day=new T.Color(0x9cc7e3),night=new T.Color(0x0a1224),dusk=new T.Color(0xd98e5f),grey=new T.Color(0x8d979c);
-let last=0,ui=0;
+let last=0,ui=0,campNightAlert=-1;
 function loop(now){requestAnimationFrame(loop);if(now-last<1000/S.fps-2)return;const dt=Math.min((now-last)/1000,.05);last=now;const t=now/1000,m=biome(x,z);
 let ix=jx+(keys.KeyD||0)-(keys.KeyA||0),iz=jy+(keys.KeyS||0)-(keys.KeyW||0),il=Math.min(1,Math.hypot(ix,iz)),sp=0,slope=0,a=Math.atan2(ix,iz)+yaw;drag-=dt;
 if(auto&&(il>.1||sit)){auto=0;label()}
@@ -418,7 +433,7 @@ windTick(dt,t);drinkTick(dt);poseTick(t);pl.position.set(x,y,z);pl.rotation.y=fa
 const cp=Math.cos(pitch),bx=Math.sin(yaw)*cp,bz=Math.cos(yaw)*cp;
 if(!cm){cam.position.set(x,y+(sit?1.25:1.75),z);cam.lookAt(x-bx,cam.position.y-Math.sin(pitch),z-bz)}
 else{const f=cm==2?-1:1,cx=bx*f,cz=bz*f;let d=zoom;for(let q=1;q<=zoom;q+=.4){const px=x+cx*q,pz=z+cz*q;if(ground(px,pz)>y+1.7+Math.sin(pitch)*q-.3||(solids[key(px,pz,8)]||[]).some(([ox,oz,r])=>Math.hypot(px-ox,pz-oz)<r+.25)){d=Math.max(1.6,q-.4);break}}camD=d<camD?d:camD+(d-camD)*Math.min(1,dt*4);d=camD;cam.position.set(x+cx*d,y+1.7+Math.sin(pitch)*d,z+cz*d);cam.position.y=Math.max(cam.position.y,ground(cam.position.x,cam.position.z)+.4);cam.lookAt(x,y+1.4,z)}
-const gap=clock()-vis;vis+=gap<0?gap*Math.min(1,dt):Math.min(gap,dt*Math.min(1.8,.15+gap*.5));hour=vis%24;S.day=Math.floor(vis/24)+1;const sa=(hour-6)/12*Math.PI,el=Math.sin(sa),li=sm(-.25,.35,el);
+const gap=clock()-vis;vis+=gap<0?gap*Math.min(1,dt):Math.min(gap,dt*Math.min(1.8,.15+gap*.5));hour=vis%24;S.day=Math.floor(vis/24)+1;const nightKey=hour>=18.5?Math.floor(vis/24):Math.floor(vis/24)-1;if((hour>=18.5||hour<5.5)&&campNightAlert!==nightKey){campNightAlert=nightKey;if(tent.position.y<0)say('Malam mulai turun. Cari area camping dan tekan E untuk mendirikan tenda. Nyalakan senter bila gelap.');}const sa=(hour-6)/12*Math.PI,el=Math.sin(sa),li=sm(-.25,.35,el);
 let W=WX[S.w]?S.w:0;weather-=dt;if(weather<0){const n=NEXT[W];W=S.w=n[Math.random()*n.length|0];if(WX[W][3]&&Math.random()>m.rain*2)W=S.w=2;weather=60+Math.random()*60;say('Cuaca berubah: '+WX[W][0])}
 const ease=Math.min(1,dt*.08);cloudT+=(WX[W][1]-cloudT)*ease;fogT+=(WX[W][2]-fogT)*ease;rainT+=(WX[W][3]-rainT)*ease;wet=rainT>.15;damp+=((wet?1:0)-damp)*dt*(wet?.06:.02);
 sc.getObjectByName('land').material.color.setScalar(1-.35*damp);rg.setDrawRange(0,800*rainT|0);
